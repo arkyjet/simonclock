@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Simon’s Shift Timer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --fg: #e9eef4;
+      --muted: #9fb0c3;
+      --accent: #5ac8fa;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif;
+      background: radial-gradient(1200px 700px at 50% -200px, #141821, #0b0d10 60%);
+      color: var(--fg);
+    }
+    .wrap {
+      min-height: 100%;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .card {
+      width: min(940px, 95vw);
+      background: rgba(20, 24, 33, 0.65);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 24px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+      padding: clamp(18px, 3.5vw, 36px);
+      backdrop-filter: blur(8px);
+    }
+    h1 {
+      font-weight: 700;
+      font-size: clamp(20px, 3.6vw, 34px);
+      line-height: 1.2;
+      margin: 0 0 12px 0;
+      letter-spacing: 0.2px;
+    }
+    .sub {
+      color: var(--muted);
+      font-size: clamp(13px, 1.8vw, 16px);
+      margin-bottom: clamp(18px, 2.5vw, 28px);
+    }
+    .timer {
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      flex-wrap: wrap;
+      gap: clamp(8px, 1.6vw, 18px);
+      align-items: center;
+      justify-content: center;
+      padding: clamp(12px, 2vw, 18px);
+      border-radius: 18px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .block {
+      text-align: center;
+      padding: clamp(10px, 2vw, 18px) clamp(12px, 2.4vw, 22px);
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(90,200,250,0.12), rgba(90,200,250,0.06));
+      border: 1px solid rgba(90,200,250,0.25);
+      min-width: clamp(86px, 12vw, 140px);
+    }
+    .num {
+      font-weight: 800;
+      font-size: clamp(34px, 8vw, 80px); /* BIG letters ygm */
+      line-height: 0.95;
+    }
+    .label {
+      margin-top: 6px;
+      font-size: clamp(11px, 1.6vw, 14px);
+      color: var(--muted);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: clamp(12px, 2vw, 16px);
+      color: var(--accent);
+      margin: 0 0 14px 0;
+    }
+    .dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+      animation: pulse 1.8s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100% { transform: scale(1); opacity: 0.9; }
+      50%     { transform: scale(1.25); opacity: 0.6; }
+    }
+    .footer {
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+    code {
+      background: rgba(255,255,255,0.06);
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>How long since Simon’s shift was started?</h1>
+      <p class="sub">Reference start time: <strong>today at 1:36&nbsp;pm</strong> (your local time).</p>
+
+      <div class="status"><span class="dot" aria-hidden="true"></span><span id="statusText">Calculating…</span></div>
+
+      <div class="timer" role="timer" aria-live="polite" aria-atomic="true">
+        <div class="block"><div id="days" class="num">0</div><div class="label">Days</div></div>
+        <div class="block"><div id="hours" class="num">0</div><div class="label">Hours</div></div>
+        <div class="block"><div id="minutes" class="num">0</div><div class="label">Minutes</div></div>
+        <div class="block"><div id="seconds" class="num">0</div><div class="label">Seconds</div></div>
+      </div>
+
+      <div class="footer">
+        Tip: if you need a fixed timezone, set it in the code where noted. Currently uses your device’s local time (<code>Europe/London</code> for you).
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // CONFIG — change this if you want a different start time
+      const START_HOUR_24 = 13;   // 1 pm
+      const START_MINUTE  = 36;   // :36
+
+      // If you need a fixed zone, you can compute "now" for a specific zone using Intl:
+      // const nowInLondon = new Date(new Date().toLocaleString('en-GB', { timeZone: 'Europe/London' }));
+      // This page currently uses the device's local time (which for you is Europe/London).
+
+      const elDays    = document.getElementById('days');
+      const elHours   = document.getElementById('hours');
+      const elMinutes = document.getElementById('minutes');
+      const elSeconds = document.getElementById('seconds');
+      const elStatus  = document.getElementById('statusText');
+
+      function getTodayStart() {
+        const now = new Date();
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), START_HOUR_24, START_MINUTE, 0, 0);
+        return start;
+      }
+
+      function update() {
+        const now = new Date();
+        const start = getTodayStart();
+        let mode = 'since';           // 'since' or 'until'
+        let diffMs = now - start;
+
+        if (diffMs < 0) {             // before 13:36 today -> show countdown UNTIL start
+          mode = 'until';
+          diffMs = Math.abs(diffMs);
+        }
+
+        const totalSeconds = Math.floor(diffMs / 1000);
+        const days   = Math.floor(totalSeconds / (24 * 3600));
+        const hours  = Math.floor((totalSeconds % (24 * 3600)) / 3600);
+        const mins   = Math.floor((totalSeconds % 3600) / 60);
+        const secs   = totalSeconds % 60;
+
+        elDays.textContent    = String(days);
+        elHours.textContent   = String(hours).padStart(2, '0');
+        elMinutes.textContent = String(mins).padStart(2, '0');
+        elSeconds.textContent = String(secs).padStart(2, '0');
+
+        if (mode === 'since') {
+          elStatus.textContent = "Counting up (since 1:36 pm today)";
+        } else {
+          elStatus.textContent = "Starts in…";
+        }
+      }
+
+      // Kick off
+      update();
+      // Smooth, responsive updates
+      setInterval(update, 250);
+    })();
+  </script>
+</body>
+</html>
